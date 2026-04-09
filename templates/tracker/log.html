@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block title %}Log Productivity{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto px-4 py-8">
+
+  <div class="mb-8" id="log-header">
+    <h1 class="text-3xl font-black text-white">
+      {% if editing %}Edit Log{% else %}Log Today's Work{% endif %}
+    </h1>
+    <p class="text-slate-400 mt-1">
+      {% if editing %}Updating {{ log.date|date:"M j, Y" }}{% else %}{{ log.date|date:"l, F j, Y" }}{% endif %}
+    </p>
+  </div>
+
+  <div class="glass-card p-8" id="log-card">
+
+    <!-- Current score preview -->
+    <div class="mb-6 p-4 rounded-xl text-center" style="background: rgba(34,197,94,0.05); border: 1px solid rgba(34,197,94,0.15)">
+      <p class="text-slate-400 text-sm mb-1">Current Productivity Score</p>
+      <p class="text-5xl font-black gradient-text" id="score-preview">
+        {{ log.productivity_score|floatformat:0 }}
+      </p>
+      <p class="text-slate-500 text-xs mt-1">score = (hours × 2) + (tasks × 3)</p>
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="space-y-6">
+
+        <!-- Hours Worked -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-300 mb-3">
+            <i data-lucide="clock" class="w-4 h-4 inline mr-1 text-blue-400"></i>
+            Hours Worked
+          </label>
+          <div class="flex items-center gap-4">
+            <input type="range" name="hours_worked" id="hours-range"
+                   min="0" max="16" step="0.5" value="{{ log.hours_worked }}"
+                   class="flex-1 accent-green-500" />
+            <div class="glass-card px-4 py-3 min-w-[4rem] text-center" style="background: rgba(59,130,246,0.1); border-color: rgba(59,130,246,0.3);">
+              <span id="hours-val" class="text-blue-400 font-bold text-xl">{{ log.hours_worked }}</span>
+              <span class="text-slate-400 text-xs ml-1">h</span>
+            </div>
+          </div>
+          <div class="flex justify-between text-xs text-slate-500 mt-1 px-1">
+            <span>0h</span><span>4h</span><span>8h</span><span>12h</span><span>16h</span>
+          </div>
+          <!-- Hidden actual input -->
+          <input type="hidden" name="hours_worked" id="hours-actual" value="{{ log.hours_worked }}" />
+        </div>
+
+        <!-- Tasks Completed -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-300 mb-3">
+            <i data-lucide="check-circle" class="w-4 h-4 inline mr-1 text-green-400"></i>
+            Tasks Completed
+          </label>
+          <div class="flex items-center gap-4">
+            <input type="range" name="tasks_completed" id="tasks-range"
+                   min="0" max="30" step="1" value="{{ log.tasks_completed }}"
+                   class="flex-1 accent-green-500" />
+            <div class="glass-card px-4 py-3 min-w-[4rem] text-center" style="background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.3);">
+              <span id="tasks-val" class="text-green-400 font-bold text-xl">{{ log.tasks_completed }}</span>
+              <span class="text-slate-400 text-xs ml-1">tasks</span>
+            </div>
+          </div>
+          <div class="flex justify-between text-xs text-slate-500 mt-1 px-1">
+            <span>0</span><span>8</span><span>15</span><span>22</span><span>30</span>
+          </div>
+          <input type="hidden" name="tasks_completed" id="tasks-actual" value="{{ log.tasks_completed }}" />
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-300 mb-2">
+            <i data-lucide="file-text" class="w-4 h-4 inline mr-1 text-slate-400"></i>
+            Notes (optional)
+          </label>
+          <textarea name="notes" rows="3" class="input-dark resize-none"
+                    placeholder="What did you work on? Any blockers or wins?">{{ log.notes }}</textarea>
+        </div>
+
+        <!-- Score breakdown -->
+        <div class="p-4 rounded-xl" style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06)">
+          <p class="text-slate-400 text-sm font-medium mb-2">Score Breakdown</p>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-slate-400">Hours contribution (<span id="h-calc">{{ log.hours_worked }}</span>h × 2)</span>
+            <span class="text-blue-400 font-semibold" id="h-score">{{ log.hours_worked|floatformat:1 }}</span>
+          </div>
+          <div class="flex items-center justify-between text-sm mt-1">
+            <span class="text-slate-400">Tasks contribution (<span id="t-calc">{{ log.tasks_completed }}</span> × 3)</span>
+            <span class="text-green-400 font-semibold" id="t-score">{{ log.tasks_completed }}</span>
+          </div>
+          <div class="border-t border-white/5 mt-3 pt-3 flex justify-between">
+            <span class="text-white font-bold">Total Score</span>
+            <span class="gradient-text font-black text-lg" id="total-score-breakdown">{{ log.productivity_score|floatformat:0 }}</span>
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <div class="flex gap-3 pt-2">
+          <button type="submit" class="btn-neon flex-1 justify-center py-3 text-base">
+            <i data-lucide="save" class="w-5 h-5"></i>
+            {% if editing %}Update Log{% else %}Save Log{% endif %}
+          </button>
+          <a href="{% url 'dashboard' %}" class="btn-outline-neon px-6 py-3">Cancel</a>
+        </div>
+
+      </div>
+    </form>
+
+    <!-- Quick fill buttons -->
+    <div class="mt-6 pt-6 border-t border-white/5">
+      <p class="text-slate-400 text-xs mb-3 font-medium">QUICK FILL</p>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="quickFill(2, 3)" class="text-xs px-3 py-2 rounded-lg border border-white/10 text-slate-300 hover:border-green-500/50 hover:text-green-400 transition-all" style="background:rgba(255,255,255,0.05);">
+          🌱 Light Day (2h, 3 tasks)
+        </button>
+        <button onclick="quickFill(4, 6)" class="text-xs px-3 py-2 rounded-lg border border-white/10 text-slate-300 hover:border-green-500/50 hover:text-green-400 transition-all" style="background:rgba(255,255,255,0.05);">
+          ⚡ Normal Day (4h, 6 tasks)
+        </button>
+        <button onclick="quickFill(8, 10)" class="text-xs px-3 py-2 rounded-lg border border-white/10 text-slate-300 hover:border-green-500/50 hover:text-green-400 transition-all" style="background:rgba(255,255,255,0.05);">
+          🔥 Power Day (8h, 10 tasks)
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  gsap.from('#log-header', { y: -20, opacity: 0, duration: 0.6 });
+  gsap.from('#log-card', { y: 30, opacity: 0, duration: 0.6, delay: 0.2 });
+
+  const hoursRange = document.getElementById('hours-range');
+  const hoursVal = document.getElementById('hours-val');
+  const hoursActual = document.getElementById('hours-actual');
+  const tasksRange = document.getElementById('tasks-range');
+  const tasksVal = document.getElementById('tasks-val');
+  const tasksActual = document.getElementById('tasks-actual');
+
+  function updateScore() {
+    const h = parseFloat(hoursRange.value);
+    const t = parseInt(tasksRange.value);
+    const score = (h * 2) + (t * 3);
+
+    hoursVal.textContent = h;
+    tasksVal.textContent = t;
+    hoursActual.value = h;
+    tasksActual.value = t;
+
+    document.getElementById('h-calc').textContent = h;
+    document.getElementById('t-calc').textContent = t;
+    document.getElementById('h-score').textContent = (h * 2).toFixed(1);
+    document.getElementById('t-score').textContent = (t * 3);
+    document.getElementById('total-score-breakdown').textContent = score.toFixed(1);
+
+    // Animate score preview
+    gsap.to('#score-preview', { textContent: score.toFixed(0), duration: 0.4, snap: { textContent: 1 } });
+    document.getElementById('score-preview').textContent = score.toFixed(0);
+  }
+
+  hoursRange.addEventListener('input', updateScore);
+  tasksRange.addEventListener('input', updateScore);
+
+  // Fix initial display values on page load
+  updateScore();
+
+  // Remove duplicate 'name' attributes so form submits correctly (ranges vs hidden)
+  hoursRange.removeAttribute('name');
+  tasksRange.removeAttribute('name');
+
+  function quickFill(hours, tasks) {
+    hoursRange.value = hours;
+    tasksRange.value = tasks;
+    updateScore();
+    gsap.from('#log-card', { scale: 0.99, duration: 0.2 });
+  }
+</script>
+{% endblock %}

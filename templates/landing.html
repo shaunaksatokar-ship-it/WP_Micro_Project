@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block show_footer %}{% endblock %}
+
+{% block title %}Welcome{% endblock %}
+
+{% block content %}
+<!-- Animated Background -->
+<div class="fixed inset-0 bg-dots pointer-events-none" id="bg-dots"></div>
+<div class="fixed inset-0 pointer-events-none" id="bg-glow"
+     style="background: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(34,197,94,0.12) 0%, transparent 70%);">
+</div>
+
+<!-- Hero Section -->
+<section class="relative min-h-screen flex flex-col items-center justify-center px-4 py-20">
+
+  <!-- Badge -->
+  <div id="hero-badge" class="mb-8 flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium"
+       style="background:rgba(34,197,94,0.1); border-color:rgba(34,197,94,0.3); color:#4ade80;">
+    <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse-slow"></span>
+    AI-Powered Productivity Intelligence
+  </div>
+
+  <!-- Title -->
+  <h1 id="hero-title" class="text-center font-black text-white leading-tight mb-6"
+      style="font-size: clamp(2.5rem, 8vw, 5rem);">
+    Track. Analyze. <br>
+    <span class="gradient-text">Dominate.</span>
+  </h1>
+
+  <!-- Subtitle -->
+  <p id="hero-sub" class="text-center text-slate-400 max-w-xl mb-10 text-lg leading-relaxed">
+    FocusGrid Pro turns your daily work into a visual heatmap, reveals AI insights,
+    and helps you build unstoppable productivity habits.
+  </p>
+
+  <!-- CTA Buttons -->
+  <div id="hero-cta" class="flex flex-col sm:flex-row gap-4 mb-20">
+    <a href="{% url 'register' %}" class="btn-neon text-base px-8 py-4">
+      <i data-lucide="rocket" class="w-5 h-5"></i>
+      Start Free - No Credit Card
+    </a>
+    <a href="{% url 'login' %}" class="btn-outline-neon text-base px-8 py-4">
+      <i data-lucide="log-in" class="w-5 h-5"></i>
+      Sign In
+    </a>
+  </div>
+
+  <!-- Feature Grid Preview Cards -->
+  <div id="feature-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl w-full">
+
+    <!-- Heatmap card -->
+    <div class="glass-card p-6">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4 border" style="background:rgba(34,197,94,0.1); border-color:rgba(34,197,94,0.2);">
+        <i data-lucide="activity" class="w-5 h-5 text-green-400"></i>
+      </div>
+      <h3 class="text-white font-bold text-lg mb-2">GitHub-Style Heatmap</h3>
+      <p class="text-slate-400 text-sm leading-relaxed">Visualize your entire year of productivity in a stunning color-coded heatmap. Spot patterns instantly.</p>
+      <!-- Mini heatmap preview -->
+      <div class="mt-4 flex gap-1 flex-wrap">
+        {% for i in "123456789012345678901234567890123456789012345678901234567" %}
+        <div class="w-3 h-3 rounded-sm"
+             style="background: rgba(34, 197, 94, {{ forloop.counter|divisibleby:7|yesno:'0.8,0.2' }}{% if forloop.counter|divisibleby:3 %}4{% else %}{% if forloop.counter|divisibleby:5 %}7{% else %}1{% endif %}{% endif %});"></div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- AI Insights card -->
+    <div class="glass-card p-6">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4 border" style="background:rgba(168,85,247,0.1); border-color:rgba(168,85,247,0.2);">
+        <i data-lucide="brain" class="w-5 h-5 text-purple-400"></i>
+      </div>
+      <h3 class="text-white font-bold text-lg mb-2">AI Productivity Insights</h3>
+      <p class="text-slate-400 text-sm leading-relaxed">Our AI analyzes your patterns and delivers personalized suggestions to help you work smarter, not harder.</p>
+      <div class="mt-4 p-3 rounded-lg border" style="background:rgba(168,85,247,0.05); border-color:rgba(168,85,247,0.2);">
+        <p class="text-purple-300 text-xs font-mono">⚡ Tip: Your peak hours are 9–11 AM. Schedule deep work then.</p>
+      </div>
+    </div>
+
+    <!-- Pomodoro + Streak -->
+    <div class="glass-card p-6">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4 border" style="background:rgba(249,115,22,0.1); border-color:rgba(249,115,22,0.2);">
+        <i data-lucide="timer" class="w-5 h-5 text-orange-400"></i>
+      </div>
+      <h3 class="text-white font-bold text-lg mb-2">Pomodoro + Streaks</h3>
+      <p class="text-slate-400 text-sm leading-relaxed">Built-in focus timer auto-logs sessions. Streak tracking keeps you accountable every single day.</p>
+      <div class="mt-4 flex items-center gap-3">
+        <span class="text-3xl fire-anim">🔥</span>
+        <div>
+          <p class="text-white font-bold text-xl">21 day streak</p>
+          <p class="text-slate-400 text-xs">Don't break the chain!</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="glass-card p-6">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4 border" style="background:rgba(59,130,246,0.1); border-color:rgba(59,130,246,0.2);">
+        <i data-lucide="bar-chart-2" class="w-5 h-5 text-blue-400"></i>
+      </div>
+      <h3 class="text-white font-bold text-lg mb-2">Analytics Dashboard</h3>
+      <p class="text-slate-400 text-sm leading-relaxed">Weekly and monthly productivity charts powered by Chart.js. See your progress at a glance.</p>
+    </div>
+
+    <!-- Habits -->
+    <div class="glass-card p-6">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4 border" style="background:rgba(20,184,166,0.1); border-color:rgba(20,184,166,0.2);">
+        <i data-lucide="check-square" class="w-5 h-5 text-teal-400"></i>
+      </div>
+      <h3 class="text-white font-bold text-lg mb-2">Habit Tracker</h3>
+      <p class="text-slate-400 text-sm leading-relaxed">Build powerful habits with a daily tracker. Coding, reading, exercise — anything you want to track.</p>
+    </div>
+
+    <!-- Goals -->
+    <div class="glass-card p-6">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4 border" style="background:rgba(234,179,8,0.1); border-color:rgba(234,179,8,0.2);">
+        <i data-lucide="target" class="w-5 h-5 text-yellow-400"></i>
+      </div>
+      <h3 class="text-white font-bold text-lg mb-2">Goal System</h3>
+      <p class="text-slate-400 text-sm leading-relaxed">Set daily and weekly goals. Watch your completion percentage climb as you crush each target.</p>
+    </div>
+
+  </div>
+
+  <!-- Productivity Score Formula -->
+  <div class="mt-16 glass-card p-6 max-w-md w-full text-center">
+    <p class="text-slate-400 text-sm mb-3">Productivity Score Formula</p>
+    <p class="font-mono text-green-400 text-lg font-bold">
+      Score = (Hours × 2) + (Tasks × 3)
+    </p>
+    <p class="text-slate-500 text-xs mt-2">Track what matters. Reward deep work and task execution.</p>
+  </div>
+
+</section>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  gsap.registerPlugin(ScrollTrigger);
+
+  const tl = gsap.timeline({ delay: 0.1 });
+  tl.from('#hero-badge', { y: -20, opacity: 0, duration: 0.6, ease: 'back.out(1.7)' })
+    .from('#hero-title', { y: 40, opacity: 0, duration: 0.7, ease: 'power3.out' }, '-=0.3')
+    .from('#hero-sub', { y: 30, opacity: 0, duration: 0.6 }, '-=0.4')
+    .from('#hero-cta', { y: 20, opacity: 0, duration: 0.5 }, '-=0.3');
+
+  gsap.from('#feature-grid > *', {
+    scrollTrigger: {
+      trigger: '#feature-grid',
+      start: 'top 80%',
+    },
+    y: 60, opacity: 0, duration: 0.6, stagger: 0.12, ease: 'power3.out'
+  });
+</script>
+{% endblock %}

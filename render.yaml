@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: focusgrid
+    env: python
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn focusgrid.wsgi:application"
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: focusgrid-db
+          property: connectionString
+
+databases:
+  - name: focusgrid-db
+    databaseName: focusgrid
+    user: focusgrid
+    plan: free

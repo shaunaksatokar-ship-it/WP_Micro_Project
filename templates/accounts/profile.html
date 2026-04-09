@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Profile{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-8">
+  <h1 class="text-3xl font-black text-white mb-2">My Profile</h1>
+  <p class="text-slate-400 mb-8">Your FocusGrid Pro account</p>
+
+  <div class="glass-card p-8 mb-6">
+    <div class="flex items-center gap-6 mb-6">
+      <div class="w-20 h-20 rounded-2xl flex items-center justify-center text-4xl font-black text-black"
+           style="background: linear-gradient(135deg, #22c55e, #16a34a);">
+        {{ user.username|first|upper }}
+      </div>
+      <div>
+        <h2 class="text-2xl font-bold text-white">{{ user.username }}</h2>
+        <p class="text-slate-400">{{ user.email }}</p>
+        <p class="text-slate-500 text-sm mt-1">Member since {{ user.date_joined|date:"M j, Y" }}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-4">
+      <div class="p-4 rounded-xl bg-white/5 text-center">
+        <p class="text-2xl font-bold text-blue-400">{{ total_hours }}</p>
+        <p class="text-slate-400 text-xs">Hours Worked</p>
+      </div>
+      <div class="p-4 rounded-xl bg-white/5 text-center">
+        <p class="text-2xl font-bold text-purple-400">{{ total_tasks }}</p>
+        <p class="text-slate-400 text-xs">Tasks Done</p>
+      </div>
+      <div class="p-4 rounded-xl bg-white/5 text-center">
+        <p class="text-2xl font-bold gradient-text">{{ total_days }}</p>
+        <p class="text-slate-400 text-xs">Active Days</p>
+      </div>
+    </div>
+  </div>
+
+  <a href="{% url 'dashboard' %}" class="btn-neon">← Back to Dashboard</a>
+</div>
+{% endblock %}

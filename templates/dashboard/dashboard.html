@@ -1,0 +1,765 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+
+{% block extra_head %}
+<style>
+  @media (max-width: 768px) {
+    #stats-row { grid-template-columns: repeat(2, 1fr) !important; }
+    #main-content-grid { grid-template-columns: 1fr !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4" id="dash-header">
+    <div>
+      <h1 class="text-3xl font-black text-white">
+        Good day, <span class="gradient-text">{{ user.username }}</span> 👋
+      </h1>
+      <p class="text-slate-400 mt-1">{{ today|date:"l, F j, Y" }} · Here's your productivity overview</p>
+    </div>
+    <a href="{% url 'log_productivity' %}" class="btn-neon">
+      <i data-lucide="plus" class="w-5 h-5"></i>
+      Log Today's Work
+    </a>
+  </div>
+
+  <div id="stats-row" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:1rem; margin-bottom:1.5rem;">
+
+    <div class="glass-card p-5 stat-card">
+      <div class="flex items-center justify-between mb-3">
+        <span style="color:#94a3b8" class="text-sm font-medium">Today's Score</span>
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.25)">
+          <i data-lucide="zap" class="w-4 h-4" style="color:#22c55e"></i>
+        </div>
+      </div>
+      <p class="text-4xl font-black gradient-text">{{ today_score }}</p>
+      <p class="text-xs mt-1" style="color:#64748b">
+        {% if today_log %}{{ today_log.hours_worked }}h · {{ today_log.tasks_completed }} tasks{% else %}No log yet{% endif %}
+      </p>
+    </div>
+
+    <div class="glass-card p-5 stat-card">
+      <div class="flex items-center justify-between mb-3">
+        <span style="color:#94a3b8" class="text-sm font-medium">🔥 Streak</span>
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(251,146,60,0.15); border:1px solid rgba(251,146,60,0.25)">
+          <i data-lucide="flame" class="w-4 h-4" style="color:#fb923c"></i>
+        </div>
+      </div>
+      <p class="text-4xl font-black" style="color:#fb923c">{{ current_streak }}</p>
+      <p class="text-xs mt-1" style="color:#64748b">Best: {{ longest_streak }} days</p>
+    </div>
+
+    <div class="glass-card p-5 stat-card">
+      <div class="flex items-center justify-between mb-3">
+        <span style="color:#94a3b8" class="text-sm font-medium">Total Hours</span>
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(96,165,250,0.15); border:1px solid rgba(96,165,250,0.25)">
+          <i data-lucide="clock" class="w-4 h-4" style="color:#60a5fa"></i>
+        </div>
+      </div>
+      <p class="text-4xl font-black" style="color:#60a5fa">{{ total_hours }}</p>
+      <p class="text-xs mt-1" style="color:#64748b">This week: {{ week_hours }}h</p>
+    </div>
+
+    <div class="glass-card p-5 stat-card">
+      <div class="flex items-center justify-between mb-3">
+        <span style="color:#94a3b8" class="text-sm font-medium">Total Tasks</span>
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(167,139,250,0.15); border:1px solid rgba(167,139,250,0.25)">
+          <i data-lucide="check-circle-2" class="w-4 h-4" style="color:#a78bfa"></i>
+        </div>
+      </div>
+      <p class="text-4xl font-black" style="color:#a78bfa">{{ total_tasks }}</p>
+      <p class="text-xs mt-1" style="color:#64748b">{{ total_days }} active days</p>
+    </div>
+
+  </div>
+
+  <!-- Main Content Grid -->
+  <div id="main-content-grid" style="display:grid; grid-template-columns: 2fr 1fr; gap:1.5rem;">
+
+    <!-- Left Column (2/3 width) -->
+    <div class="lg:col-span-2 space-y-6">
+
+      <!-- Daily Goals Progress -->
+      <div class="glass-card p-6" id="goals-card">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="font-bold text-white flex items-center gap-2">
+            <i data-lucide="target" class="w-5 h-5 text-yellow-400"></i> Daily Goals
+          </h2>
+          <button onclick="openGoalModal()" class="text-xs text-green-400 hover:text-green-300 border border-green-500/30 px-3 py-1 rounded-lg transition-all hover:bg-green-500/10">
+            Edit Goals
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Hours Goal -->
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-slate-300 text-sm">⏱ Hours Worked</span>
+              <span class="text-sm font-semibold {% if goal_completion.hours_pct >= 100 %}text-green-400{% else %}text-slate-300{% endif %}">
+                {% if today_log %}{{ today_log.hours_worked }}{% else %}0{% endif %} / {{ goal.daily_hours_goal }}h
+                ({{ goal_completion.hours_pct }}%)
+              </span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: {{ goal_completion.hours_pct }}%"></div>
+            </div>
+          </div>
+
+          <!-- Tasks Goal -->
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-slate-300 text-sm">✅ Tasks Done</span>
+              <span class="text-sm font-semibold {% if goal_completion.tasks_pct >= 100 %}text-green-400{% else %}text-slate-300{% endif %}">
+                {% if today_log %}{{ today_log.tasks_completed }}{% else %}0{% endif %} / {{ goal.daily_tasks_goal }}
+                ({{ goal_completion.tasks_pct }}%)
+              </span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: {{ goal_completion.tasks_pct }}%"></div>
+            </div>
+          </div>
+
+          <!-- Overall -->
+          <div class="mt-2 p-3 rounded-xl" style="background: rgba(34,197,94,0.05); border: 1px solid rgba(34,197,94,0.15)">
+            <div class="flex justify-between items-center">
+              <span class="text-green-400 text-sm font-semibold">Overall Completion</span>
+              <span class="text-green-400 font-bold text-lg">{{ goal_completion.overall_pct }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weekly Chart -->
+      <div class="glass-card p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="font-bold text-white flex items-center gap-2">
+            <i data-lucide="bar-chart-2" class="w-5 h-5 text-blue-400"></i> Weekly Performance
+          </h2>
+          <div class="flex gap-2 text-xs">
+            <button onclick="toggleChart('hours')" id="btn-hours" class="px-3 py-1 rounded-lg bg-blue-500/20 text-blue-400 border border-blue-500/30 transition-all">Hours</button>
+            <button onclick="toggleChart('tasks')" id="btn-tasks" class="px-3 py-1 rounded-lg text-slate-400 border border-white/10 transition-all hover:bg-white/5">Tasks</button>
+            <button onclick="toggleChart('score')" id="btn-score" class="px-3 py-1 rounded-lg text-slate-400 border border-white/10 transition-all hover:bg-white/5">Score</button>
+          </div>
+        </div>
+        <canvas id="weeklyChart" height="200"></canvas>
+      </div>
+
+      <!-- Monthly Area Chart -->
+      <div class="glass-card p-6">
+        <h2 class="font-bold text-white flex items-center gap-2 mb-5">
+          <i data-lucide="trending-up" class="w-5 h-5 text-green-400"></i> 30-Day Trend
+        </h2>
+        <canvas id="monthlyChart" height="180"></canvas>
+      </div>
+
+      <!-- Recent Activity -->
+      <div class="glass-card p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="font-bold text-white flex items-center gap-2">
+            <i data-lucide="history" class="w-5 h-5 text-slate-400"></i> Recent Activity
+          </h2>
+          <a href="{% url 'history' %}" class="text-xs text-green-400 hover:text-green-300 transition-colors">View all →</a>
+        </div>
+
+        {% if recent_logs %}
+        <div class="space-y-2">
+          {% for log in recent_logs %}
+          <div class="flex items-center justify-between p-3 rounded-xl hover:bg-white/5 transition-all group">
+            <div class="flex items-center gap-3">
+              <div class="w-2 h-2 rounded-full {% if log.hours_worked > 4 %}bg-green-400{% elif log.hours_worked > 2 %}bg-yellow-400{% else %}bg-slate-500{% endif %}"></div>
+              <div>
+                <p class="text-sm font-medium text-white">{{ log.date|date:"M j, Y" }}</p>
+                <p class="text-xs text-slate-400">{{ log.hours_worked }}h · {{ log.tasks_completed }} tasks</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="score-badge text-xs">{{ log.productivity_score|floatformat:0 }} pts</span>
+              <a href="{% url 'edit_log' log.pk %}" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-white transition-all">
+                <i data-lucide="edit-2" class="w-4 h-4"></i>
+              </a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-10">
+          <p class="text-slate-500 text-4xl mb-3">📊</p>
+          <p class="text-slate-400">No activity logged yet.</p>
+          <a href="{% url 'log_productivity' %}" class="text-green-400 text-sm hover:text-green-300 mt-2 inline-block">Log your first day →</a>
+        </div>
+        {% endif %}
+      </div>
+
+    </div>
+
+    <!-- Right Column (1/3 width) -->
+    <div class="space-y-6">
+
+      <!-- Pomodoro Timer -->
+      <div class="glass-card p-6" id="pomodoro-card">
+        <h2 class="font-bold text-white flex items-center gap-2 mb-5">
+          <i data-lucide="timer" class="w-5 h-5 text-red-400"></i> Pomodoro Timer
+          <span class="score-badge ml-auto text-xs">{{ pomodoro_today }}x today</span>
+        </h2>
+
+        <!-- Timer Display -->
+        <div class="flex justify-center mb-5">
+          <div class="relative w-36 h-36">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8"/>
+              <circle id="timer-ring" cx="50" cy="50" r="44" fill="none"
+                      stroke="#22c55e" stroke-width="8" stroke-linecap="round"
+                      stroke-dasharray="276.46" stroke-dashoffset="0"
+                      class="pomodoro-ring" style="filter: drop-shadow(0 0 6px #22c55e)"/>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="timer-display" class="text-3xl font-mono font-bold text-white">25:00</span>
+              <span id="timer-label" class="text-xs text-slate-400 mt-1">Focus</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex gap-2 justify-center mb-4">
+          <button id="pomo-start" onclick="pomodoroAction('start')" class="btn-neon px-5 py-2 text-sm">
+            <i data-lucide="play" class="w-4 h-4"></i> Start
+          </button>
+          <button onclick="pomodoroAction('pause')" class="btn-outline-neon px-4 py-2 text-sm">
+            <i data-lucide="pause" class="w-4 h-4"></i>
+          </button>
+          <button onclick="pomodoroAction('reset')" class="btn-outline-neon px-4 py-2 text-sm">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Duration options -->
+        <div class="flex gap-2 justify-center">
+          <button onclick="setDuration(25)" class="text-xs px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:border-green-500/50 hover:text-green-400 transition-all">25 min</button>
+          <button onclick="setDuration(50)" class="text-xs px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:border-green-500/50 hover:text-green-400 transition-all">50 min</button>
+          <button onclick="setDuration(90)" class="text-xs px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:border-green-500/50 hover:text-green-400 transition-all">90 min</button>
+        </div>
+      </div>
+
+      <!-- Habit Tracker -->
+      <div class="glass-card p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="font-bold text-white flex items-center gap-2">
+            <i data-lucide="check-square" class="w-5 h-5 text-teal-400"></i> Habits Today
+          </h2>
+          <span class="score-badge">{{ habits_completed }}/{{ habits_total }}</span>
+        </div>
+
+        <div id="habits-list" class="space-y-2">
+          {% for habit in habits %}
+          <div class="habit-item flex items-center justify-between p-3 rounded-xl hover:bg-white/5 transition-all {% if habit.completed %}opacity-60{% endif %}" id="habit-{{ habit.id }}">
+            <div class="flex items-center gap-3">
+              <button onclick="toggleHabit({{ habit.id }})"
+                      class="w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all flex-shrink-0
+                             {% if habit.completed %}bg-green-500 border-green-500{% else %}border-slate-500 hover:border-green-400{% endif %}"
+                      id="habit-check-{{ habit.id }}">
+                {% if habit.completed %}
+                <i data-lucide="check" class="w-3 h-3 text-black"></i>
+                {% endif %}
+              </button>
+              <span class="text-sm {% if habit.completed %}line-through text-slate-500{% else %}text-slate-200{% endif %}"
+                    id="habit-label-{{ habit.id }}">{{ habit.icon }} {{ habit.name }}</span>
+            </div>
+            <button onclick="deleteHabit({{ habit.id }})"
+                    class="opacity-0 hover:opacity-100 text-slate-500 hover:text-red-400 transition-all group-hover:opacity-100">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          {% empty %}
+          <p class="text-slate-500 text-sm text-center py-4">No habits yet. Add one below!</p>
+          {% endfor %}
+        </div>
+
+        <!-- Add habit form -->
+        <div class="mt-4 pt-4 border-t border-white/5">
+          <div class="flex gap-2">
+            <input type="text" id="habit-emoji" placeholder="💡"
+                   class="input-dark w-16 text-center text-lg" maxlength="2" />
+            <input type="text" id="habit-name" placeholder="Add a habit..."
+                   class="input-dark flex-1 text-sm" maxlength="50" />
+            <button onclick="addHabit()" class="btn-neon px-3 py-2 text-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Insights -->
+      <div class="glass-card p-6" id="ai-card">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="font-bold text-white flex items-center gap-2">
+            <i data-lucide="brain" class="w-5 h-5 text-purple-400"></i> AI Insights
+          </h2>
+          <button onclick="loadInsights()" class="text-xs text-purple-400 hover:text-purple-300 border border-purple-500/30 px-3 py-1 rounded-lg transition-all hover:bg-purple-500/10">
+            <i data-lucide="refresh-cw" class="w-3 h-3 inline"></i> Refresh
+          </button>
+        </div>
+        <div id="insights-container" class="space-y-3">
+          <div class="text-center py-6">
+            <div class="w-8 h-8 border-2 border-purple-500/30 border-t-purple-500 rounded-full animate-spin mx-auto mb-3"></div>
+            <p class="text-slate-500 text-sm">Analyzing your data...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Stats Widget -->
+      <div class="glass-card p-6">
+        <h2 class="font-bold text-white mb-4 flex items-center gap-2">
+          <i data-lucide="award" class="w-5 h-5 text-yellow-400"></i> All-Time Stats
+        </h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl text-center" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08)">
+            <p class="text-2xl font-bold text-white">{{ total_hours }}</p>
+            <p class="text-xs" style="color:#64748b">Total Hours</p>
+          </div>
+          <div class="p-3 rounded-xl text-center" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08)">
+            <p class="text-2xl font-bold text-white">{{ total_tasks }}</p>
+            <p class="text-xs" style="color:#64748b">Tasks Done</p>
+          </div>
+          <div class="p-3 rounded-xl text-center" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08)">
+            <p class="text-2xl font-bold gradient-text">{{ total_score|floatformat:0 }}</p>
+            <p class="text-xs" style="color:#64748b">Total Score</p>
+          </div>
+          <div class="p-3 rounded-xl text-center" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.08)">
+            <p class="text-2xl font-bold" style="color:#fb923c">{{ longest_streak }}</p>
+            <p class="text-xs" style="color:#64748b">Best Streak</p>
+          </div>
+        </div>
+        <a href="{% url 'heatmap' %}" class="btn-outline-neon w-full justify-center mt-4 text-sm py-2">
+          <i data-lucide="activity" class="w-4 h-4"></i> View Heatmap
+        </a>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- Goal Edit Modal -->
+<div id="goal-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden">
+  <div class="glass-card p-8 max-w-md w-full mx-4" style="border-color: rgba(234,179,8,0.3);">
+    <h3 class="text-xl font-bold text-white mb-5 flex items-center gap-2">
+      <i data-lucide="target" class="w-5 h-5 text-yellow-400"></i> Update Goals
+    </h3>
+    <div class="space-y-4">
+      <div>
+        <label class="text-sm text-slate-300 block mb-2">Daily Hours Goal</label>
+        <input type="number" id="goal-hours" class="input-dark" value="{{ goal.daily_hours_goal }}" min="1" max="24" step="0.5" />
+      </div>
+      <div>
+        <label class="text-sm text-slate-300 block mb-2">Daily Tasks Goal</label>
+        <input type="number" id="goal-tasks" class="input-dark" value="{{ goal.daily_tasks_goal }}" min="1" max="50" />
+      </div>
+      <div>
+        <label class="text-sm text-slate-300 block mb-2">Weekly Hours Goal</label>
+        <input type="number" id="goal-weekly" class="input-dark" value="{{ goal.weekly_hours_goal }}" min="1" max="100" step="0.5" />
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button onclick="saveGoals()" class="btn-neon flex-1 justify-center">Save Goals</button>
+        <button onclick="closeGoalModal()" class="btn-outline-neon flex-1 justify-center">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const CSRF_TOKEN = '{{ csrf_token }}';
+
+  // ---- GSAP Animations (safe, inside DOMContentLoaded) ----
+  document.addEventListener('DOMContentLoaded', () => {
+    try {
+      gsap.from('#dash-header', { y: -20, opacity: 0, duration: 0.6, ease: 'power3.out', clearProps: 'all' });
+      gsap.from('.stat-card', { y: 20, duration: 0.4, stagger: 0.08, delay: 0.15, ease: 'power3.out', clearProps: 'all' });
+      gsap.from('#goals-card', { x: -20, duration: 0.5, delay: 0.3, ease: 'power3.out', clearProps: 'all' });
+      gsap.from('#pomodoro-card', { x: 20, duration: 0.5, delay: 0.3, ease: 'power3.out', clearProps: 'all' });
+    } catch(e) {
+      // silent fail - elements remain visible via normal flow
+    }
+  });
+
+  // Animate progress bars on load
+  document.querySelectorAll('.progress-fill').forEach(bar => {
+    const target = bar.style.width;
+    bar.style.width = '0%';
+    setTimeout(() => { bar.style.width = target; }, 600);
+  });
+
+  // ---- Chart.js Setup ----
+  Chart.defaults.color = '#94a3b8';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+
+  let weeklyChart, monthlyChart;
+  let weeklyData = {};
+  let activeMetric = 'hours';
+
+  async function loadCharts() {
+    const [weekly, monthly] = await Promise.all([
+      fetch('{% url "weekly_chart_data" %}').then(r => r.json()),
+      fetch('{% url "monthly_chart_data" %}').then(r => r.json())
+    ]);
+
+    weeklyData = weekly;
+
+    // Weekly Chart
+    const wCtx = document.getElementById('weeklyChart').getContext('2d');
+    weeklyChart = new Chart(wCtx, {
+      type: 'bar',
+      data: {
+        labels: weekly.labels,
+        datasets: [{
+          label: 'Hours',
+          data: weekly.hours,
+          backgroundColor: 'rgba(34, 197, 94, 0.3)',
+          borderColor: '#22c55e',
+          borderWidth: 2,
+          borderRadius: 8,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+
+    // Monthly Chart
+    const mCtx = document.getElementById('monthlyChart').getContext('2d');
+    const gradient = mCtx.createLinearGradient(0, 0, 0, 250);
+    gradient.addColorStop(0, 'rgba(34, 197, 94, 0.3)');
+    gradient.addColorStop(1, 'rgba(34, 197, 94, 0.0)');
+
+    monthlyChart = new Chart(mCtx, {
+      type: 'line',
+      data: {
+        labels: monthly.labels,
+        datasets: [{
+          label: 'Score',
+          data: monthly.scores,
+          borderColor: '#22c55e',
+          backgroundColor: gradient,
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+          pointBackgroundColor: '#22c55e',
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' } },
+          x: { grid: { display: false }, ticks: { maxRotation: 0, maxTicksLimit: 8 } }
+        }
+      }
+    });
+  }
+
+  function toggleChart(metric) {
+    activeMetric = metric;
+    document.querySelectorAll('[id^="btn-"]').forEach(b => {
+      b.className = 'px-3 py-1 rounded-lg text-slate-400 border border-white/10 transition-all hover:bg-white/5';
+    });
+    document.getElementById('btn-' + metric).className = 'px-3 py-1 rounded-lg bg-blue-500/20 text-blue-400 border border-blue-500/30 transition-all';
+
+    const colors = { hours: '#22c55e', tasks: '#a78bfa', score: '#60a5fa' };
+    weeklyChart.data.datasets[0].data = weeklyData[metric === 'score' ? 'scores' : metric];
+    weeklyChart.data.datasets[0].borderColor = colors[metric];
+    weeklyChart.data.datasets[0].backgroundColor = colors[metric] + '4d';
+    weeklyChart.data.datasets[0].label = metric.charAt(0).toUpperCase() + metric.slice(1);
+    weeklyChart.update();
+  }
+
+  // ---- Pomodoro Timer ----
+  let pomoDuration = 25 * 60;
+  let pomoTimeLeft = pomoDuration;
+  let pomoInterval = null;
+  let pomoRunning = false;
+  const ring = document.getElementById('timer-ring');
+  const circumference = 2 * Math.PI * 44;
+
+  function updateTimerDisplay() {
+    const m = Math.floor(pomoTimeLeft / 60);
+    const s = pomoTimeLeft % 60;
+    document.getElementById('timer-display').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const progress = pomoTimeLeft / pomoDuration;
+    ring.style.strokeDashoffset = circumference * (1 - progress);
+  }
+
+  function setDuration(mins) {
+    if (pomoRunning) return;
+    pomoDuration = mins * 60;
+    pomoTimeLeft = pomoDuration;
+    updateTimerDisplay();
+    document.getElementById('timer-label').textContent = mins === 90 ? 'Deep Work' : mins === 50 ? 'Power' : 'Focus';
+  }
+
+  function pomodoroAction(action) {
+    if (action === 'start') {
+      if (pomoRunning) return;
+      pomoRunning = true;
+      document.getElementById('pomo-start').innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Running';
+      lucide.createIcons();
+
+      pomoInterval = setInterval(() => {
+        pomoTimeLeft--;
+        updateTimerDisplay();
+        if (pomoTimeLeft <= 0) {
+          clearInterval(pomoInterval);
+          pomoRunning = false;
+          pomodoroComplete();
+        }
+      }, 1000);
+    }
+    if (action === 'pause') {
+      clearInterval(pomoInterval);
+      pomoRunning = false;
+      document.getElementById('pomo-start').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i> Resume';
+      lucide.createIcons();
+    }
+    if (action === 'reset') {
+      clearInterval(pomoInterval);
+      pomoRunning = false;
+      pomoTimeLeft = pomoDuration;
+      updateTimerDisplay();
+      document.getElementById('pomo-start').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i> Start';
+      lucide.createIcons();
+    }
+  }
+
+  async function pomodoroComplete() {
+    const durationMins = Math.round(pomoDuration / 60);
+    // Visual feedback
+    gsap.to('#pomodoro-card', { scale: 1.02, duration: 0.3, yoyo: true, repeat: 1 });
+    document.getElementById('timer-label').textContent = '🎉 Complete!';
+    document.getElementById('pomo-start').innerHTML = '<i data-lucide="play" class="w-4 h-4"></i> Start';
+    lucide.createIcons();
+
+    try {
+      const res = await fetch('{% url "log_pomodoro" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ duration: durationMins })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast('🍅 ' + data.message, 'success');
+      }
+    } catch (e) { console.error(e); }
+
+    // Reset
+    setTimeout(() => { pomoTimeLeft = pomoDuration; updateTimerDisplay(); }, 3000);
+  }
+
+  // ---- Habits ----
+  async function toggleHabit(id) {
+    try {
+      const res = await fetch('{% url "toggle_habit" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ habit_id: id })
+      });
+      const data = await res.json();
+      if (data.success) {
+        const item = document.getElementById('habit-' + id);
+        const label = document.getElementById('habit-label-' + id);
+        const check = document.getElementById('habit-check-' + id);
+
+        if (data.completed) {
+          check.className = 'w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all flex-shrink-0 bg-green-500 border-green-500';
+          check.innerHTML = '<i data-lucide="check" class="w-3 h-3 text-black"></i>';
+          label.className = 'text-sm line-through text-slate-500';
+          item.classList.add('opacity-60');
+        } else {
+          check.className = 'w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all flex-shrink-0 border-slate-500 hover:border-green-400';
+          check.innerHTML = '';
+          label.className = 'text-sm text-slate-200';
+          item.classList.remove('opacity-60');
+        }
+        lucide.createIcons();
+      }
+    } catch (e) { console.error(e); }
+  }
+
+  async function addHabit() {
+    const name = document.getElementById('habit-name').value.trim();
+    const icon = document.getElementById('habit-emoji').value.trim() || '✅';
+    if (!name) return;
+
+    try {
+      const res = await fetch('{% url "add_habit" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ name, icon })
+      });
+      const data = await res.json();
+      if (data.success) {
+        document.getElementById('habit-name').value = '';
+        document.getElementById('habit-emoji').value = '';
+        // Add to DOM
+        const list = document.getElementById('habits-list');
+        const div = document.createElement('div');
+        div.className = 'habit-item flex items-center justify-between p-3 rounded-xl hover:bg-white/5 transition-all';
+        div.id = 'habit-' + data.habit.id;
+        div.innerHTML = `
+          <div class="flex items-center gap-3">
+            <button onclick="toggleHabit(${data.habit.id})"
+                    class="w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all flex-shrink-0 border-slate-500 hover:border-green-400"
+                    id="habit-check-${data.habit.id}"></button>
+            <span class="text-sm text-slate-200" id="habit-label-${data.habit.id}">${data.habit.icon} ${data.habit.name}</span>
+          </div>
+          <button onclick="deleteHabit(${data.habit.id})" class="text-slate-500 hover:text-red-400 transition-all">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        `;
+        list.appendChild(div);
+        lucide.createIcons();
+        gsap.from(div, { x: 20, opacity: 0, duration: 0.3 });
+        showToast('✅ Habit added!', 'success');
+      } else {
+        showToast(data.error, 'error');
+      }
+    } catch (e) { console.error(e); }
+  }
+
+  async function deleteHabit(id) {
+    if (!confirm('Delete this habit?')) return;
+    try {
+      const res = await fetch(`/tracker/api/delete-habit/${id}/`, {
+        method: 'DELETE',
+        headers: { 'X-CSRFToken': CSRF_TOKEN }
+      });
+      const data = await res.json();
+      if (data.success) {
+        const el = document.getElementById('habit-' + id);
+        gsap.to(el, { x: -20, opacity: 0, duration: 0.3, onComplete: () => el.remove() });
+      }
+    } catch (e) { console.error(e); }
+  }
+
+  // ---- Goals Modal ----
+  function openGoalModal() {
+    document.getElementById('goal-modal').classList.remove('hidden');
+    gsap.from('#goal-modal > div', { scale: 0.9, opacity: 0, duration: 0.3, ease: 'back.out(1.7)' });
+  }
+  function closeGoalModal() { document.getElementById('goal-modal').classList.add('hidden'); }
+
+  async function saveGoals() {
+    const hours = parseFloat(document.getElementById('goal-hours').value);
+    const tasks = parseInt(document.getElementById('goal-tasks').value);
+    const weekly = parseFloat(document.getElementById('goal-weekly').value);
+
+    try {
+      const res = await fetch('{% url "update_goals" %}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ daily_hours: hours, daily_tasks: tasks, weekly_hours: weekly })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(data.message, 'success');
+        closeGoalModal();
+        setTimeout(() => location.reload(), 1000);
+      }
+    } catch (e) { console.error(e); }
+  }
+
+  // ---- AI Insights ----
+  async function loadInsights() {
+    const container = document.getElementById('insights-container');
+    container.innerHTML = '<div class="text-center py-6"><div class="w-8 h-8 rounded-full animate-spin mx-auto mb-3" style="border:2px solid rgba(167,139,250,0.2); border-top-color:#a78bfa"></div><p class="text-sm" style="color:#64748b">Analyzing your data...</p></div>';
+
+    try {
+      const res = await fetch('{% url "ai_insights" %}');
+      const data = await res.json();
+
+      const colorStyles = {
+        warning:     { border: 'rgba(250,204,21,0.25)',  bg: 'rgba(250,204,21,0.06)',  text: '#fde047' },
+        success:     { border: 'rgba(34,197,94,0.25)',   bg: 'rgba(34,197,94,0.06)',   text: '#4ade80' },
+        tip:         { border: 'rgba(96,165,250,0.25)',  bg: 'rgba(96,165,250,0.06)',  text: '#93c5fd' },
+        streak:      { border: 'rgba(251,146,60,0.25)',  bg: 'rgba(251,146,60,0.06)',  text: '#fdba74' },
+        improvement: { border: 'rgba(167,139,250,0.25)', bg: 'rgba(167,139,250,0.06)', text: '#c4b5fd' },
+        pattern:     { border: 'rgba(45,212,191,0.25)',  bg: 'rgba(45,212,191,0.06)',  text: '#5eead4' },
+        welcome:     { border: 'rgba(34,197,94,0.25)',   bg: 'rgba(34,197,94,0.06)',   text: '#4ade80' },
+      };
+
+      container.innerHTML = '';
+      data.insights.forEach((insight, i) => {
+        const cs = colorStyles[insight.type] || colorStyles.tip;
+        const div = document.createElement('div');
+        div.style.cssText = `padding:14px; border-radius:12px; border:1px solid ${cs.border}; background:${cs.bg}; margin-bottom:8px`;
+        div.innerHTML = `
+          <div style="display:flex; align-items:flex-start; gap:12px">
+            <span style="font-size:20px; flex-shrink:0">${insight.icon}</span>
+            <div>
+              <p style="color:${cs.text}; font-weight:600; font-size:13px; margin-bottom:4px">${insight.title}</p>
+              <p style="color:#94a3b8; font-size:12px; line-height:1.5" class="insight-text"></p>
+            </div>
+          </div>
+        `;
+        container.appendChild(div);
+        const textEl = div.querySelector('.insight-text');
+        typeText(textEl, insight.message, i * 200);
+        gsap.from(div, { y: 20, opacity: 0, duration: 0.4, delay: i * 0.1 });
+      });
+    } catch (e) {
+      container.innerHTML = '<p style="color:#64748b; font-size:13px; text-align:center; padding:16px 0">Could not load insights.</p>';
+    }
+  }
+
+  function typeText(el, text, delay = 0) {
+    setTimeout(() => {
+      let i = 0;
+      el.textContent = '';
+      const cursor = document.createElement('span');
+      cursor.className = 'cursor-blink';
+      cursor.textContent = '|';
+      el.appendChild(cursor);
+
+      const interval = setInterval(() => {
+        if (i < text.length) {
+          el.insertBefore(document.createTextNode(text[i]), cursor);
+          i++;
+        } else {
+          clearInterval(interval);
+          cursor.remove();
+        }
+      }, 20);
+    }, delay);
+  }
+
+  // ---- Toast notification ----
+  function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = `fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl font-medium text-sm shadow-2xl
+      ${type === 'success' ? 'alert-success' : type === 'error' ? 'alert-error' : 'alert-info'}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    gsap.from(toast, { y: 40, opacity: 0, duration: 0.4 });
+    setTimeout(() => {
+      gsap.to(toast, { y: 40, opacity: 0, duration: 0.3, onComplete: () => toast.remove() });
+    }, 3500);
+  }
+
+  // ---- Init ----
+  document.addEventListener('DOMContentLoaded', () => {
+    loadCharts();
+    loadInsights();
+    updateTimerDisplay();
+  });
+</script>
+{% endblock %}
